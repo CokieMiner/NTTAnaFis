@@ -1,0 +1,147 @@
+name: AnaFis workspace
+description: >-
+  Checks CoreAnaFis out beside this repository and writes the workspace manifest
+  that the two share locally. The repository must already be checked out under
+  the path NTTAnaFis.
+
+inputs:
+  core-repository:
+    description: GitHub repository of CoreAnaFis.
+    default: CokieMiner/CoreAnaFis
+  core-ref:
+    description: Branch, tag, or commit of CoreAnaFis.
+    default: main
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v5
+      with:
+        repository: ${{ inputs.core-repository }}
+        ref: ${{ inputs.core-ref }}
+        path: CoreAnaFis
+
+    # The path dependency `../CoreAnaFis` resolves inside this workspace, and the
+    # test profile optimizes the arithmetic crates as the local workspace does.
+    - name: Write the workspace manifest
+      shell: bash
+      run: |
+        cat > Cargo.toml <<'EOF'
+        [workspace]
+        resolver = "3"
+        members = ["CoreAnaFis", "NTTAnaFis", "NTTAnaFis/bench"]
+
+        [workspace.lints.rust]
+        unsafe_code = "deny"
+        missing_docs = "deny"
+        let_underscore_drop = "deny"
+        missing_copy_implementations = "deny"
+        missing_debug_implementations = "deny"
+        unused_results = "deny"
+        variant_size_differences = "deny"
+        trivial_casts = "deny"
+        trivial_numeric_casts = "deny"
+        unexpected_cfgs = { level = "deny", check-cfg = ['cfg(miri)'] }
+
+        [workspace.lints.rustdoc]
+        broken_intra_doc_links = "deny"
+
+        [workspace.lints.clippy]
+        all = { level = "deny", priority = -1 }
+        pedantic = { level = "deny", priority = -1 }
+        nursery = { level = "deny", priority = -1 }
+        # =============================================================================
+        # CODE QUALITY & STYLE (RESTRICTION)
+        # =============================================================================
+        alloc_instead_of_core = "deny"           # Use core for better portability
+        allow_attributes_without_reason = "deny" # Require explicit reasons for lint allowances
+        arithmetic_side_effects = "deny"         # Require checked or bounded arithmetic operations
+        as_conversions = "deny"                  # Prevent truncation risks from primitive casts
+        clone_on_ref_ptr = "deny"                # Avoid pointer indirection on reference-counted types
+        cognitive_complexity = "deny"            # Limit function cognitive complexity
+        create_dir = "deny"                      # Require explicit error handling for directory creation
+        dbg_macro = "deny"                       # Prohibit debug macro artifacts in production code
+        empty_drop = "deny"                      # Detect empty Drop implementations
+        empty_structs_with_brackets = "deny"     # Require unit struct syntax without empty brackets
+        exit = "deny"                            # Prohibit process exit in library code
+        filetype_is_file = "deny"                # Require robust file type verification
+        float_cmp_const = "deny"                 # Prevent direct equality comparisons on float constants
+        fn_to_numeric_cast = "deny"              # Prevent function pointer numeric casts
+        format_push_string = "deny"              # Prefer write! formatting over repeated heap push
+        get_unwrap = "deny"                      # Prefer direct indexing over get().unwrap()
+        if_then_some_else_none = "deny"          # Prefer bool::then_some for optional branching
+        indexing_slicing = "deny"                # Prohibit unchecked slice indexing
+        inline_asm_x86_intel_syntax = "deny"     # Enforce Intel syntax for x86 inline assembly
+        integer_division = "deny"                # Catch unintended integer truncation in divisions
+        large_include_file = "deny"              # Prevent embedding oversized files at compile time
+        let_underscore_must_use = "deny"         # Prevent discarding must-use return values
+        lossy_float_literal = "deny"             # Prevent loss of precision in floating-point literals
+        map_err_ignore = "deny"                  # Preserve error context across map_err transforms
+        mem_forget = "deny"                      # Prohibit mem::forget usage
+        missing_assert_message = "deny"          # Require descriptive panic messages in assertions
+        mixed_read_write_in_expression = "deny"  # Avoid subtle bugs in complex expressions
+        mutex_atomic = "deny"                    # Prefer atomic primitives over single-value mutexes
+        non_ascii_literal = "deny"               # Enforce 7-bit ASCII literals for portability
+        panic_in_result_fn = "deny"              # Prohibit panic in Result-returning functions
+        partial_pub_fields = "deny"              # Enforce uniform visibility across struct fields
+        print_stderr = "deny"                    # Prohibit stderr writes in library code
+        print_stdout = "deny"                    # Prohibit stdout writes in library code
+        pub_without_shorthand = "deny"           # Enforce standard pub visibility syntax
+        rc_buffer = "deny"                       # Avoid reference-counted buffer indirection
+        rc_mutex = "deny"                        # Prevent Mutex inside reference-counted types
+        redundant_type_annotations = "deny"      # Eliminate redundant explicit type annotations
+        rest_pat_in_fully_bound_structs = "deny" # Enforce explicit field matching in patterns
+        same_name_method = "deny"                # Avoid confusing method names
+        self_named_module_files = "deny"         # Enforce consistent module file naming
+        semicolon_inside_block = "deny"          # Enforce uniform semicolon placement
+        shadow_reuse = "deny"                    # Prevent accidental variable name shadowing
+        std_instead_of_alloc = "deny"            # Prefer alloc over std for no-std compatibility
+        std_instead_of_core = "deny"             # Prefer core over std for no-std compatibility
+        shadow_unrelated = "deny"                # Prevent variable shadowing across distinct types
+        single_char_lifetime_names = "deny"      # Require descriptive lifetime identifiers
+        host_endian_bytes = "deny"               # Prevent implicit host-endian byte conversions
+        exhaustive_enums = "deny"                # Require non-exhaustive annotations on enums
+        exhaustive_structs = "deny"              # Require non-exhaustive annotations on structs
+        unnecessary_self_imports = "deny"        # Eliminate redundant self imports
+        unneeded_field_pattern = "deny"          # Clean pattern matching
+        unwrap_in_result = "deny"                # Prohibit unwrap inside Result-returning functions
+        unseparated_literal_suffix = "deny"      # Enforce explicit separation of literal suffixes
+        use_debug = "deny"                       # Prohibit Debug trait usage in Display implementations
+        verbose_file_reads = "deny"              # Prefer read_to_string over manual buffer reading
+        wildcard_enum_match_arm = "deny"         # Prohibit wildcard enum match arms
+
+        # =============================================================================
+        # PERFORMANCE (HPC FOCUSED)
+        # =============================================================================
+        large_stack_arrays = "deny"              # Guard against excessive stack frame allocations
+        perf = { level = "deny", priority = -1 }
+        str_to_string = "deny"                   # Avoid heap string allocations from string slices
+        string_add = "deny"                      # Prevent string addition with operators
+        string_slice = "deny"                    # Prevent unnecessary owned string indexing
+        suboptimal_flops = "deny"                # Enforce numerically optimal floating-point forms
+
+        # =============================================================================
+        # ROBUSTNESS & ERROR HANDLING
+        # =============================================================================
+        debug_assert_with_mut_call = "deny"      # Prohibit mutating method calls inside debug assertions
+        missing_panics_doc = "deny"              # Document when functions can panic
+        panic = "deny"                           # Prohibit explicit panic calls in library code
+        todo = "deny"                            # Prohibit todo placeholder macros
+        try_err = "deny"                         # Enforce consistent use of the try operator
+        undocumented_unsafe_blocks = "deny"      # Require SAFETY comments on all unsafe blocks
+        unimplemented = "deny"                   # Prohibit unimplemented placeholder macros
+        unreachable = "deny"                     # Prohibit unreachable placeholder macros
+        unwrap_used = "deny"                     # Prohibit bare unwrap calls: require contextual expect
+
+        # =============================================================================
+        # MATH PRECISION & CORRECTNESS
+        # =============================================================================
+        imprecise_flops = "deny"                 # Enforce precise floating-point mathematical operations
+        suspicious_xor_used_as_pow = "deny"      # Catch accidental XOR operator usage for exponentiation
+
+        [profile.test.package.core_anafis]
+        opt-level = 2
+
+        [profile.test.package.ntt_anafis]
+        opt-level = 2
+        EOF
